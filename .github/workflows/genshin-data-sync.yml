@@ -125,7 +125,7 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           branch: chore/genshin-data-sync
-          delete-branch: true
+          delete-branch: false
           commit-message: 'chore(data): sync new Genshin Impact data (dry-run report)'
           title: 'chore(data): sync new Genshin Impact data'
           body: |

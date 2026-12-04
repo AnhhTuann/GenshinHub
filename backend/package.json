@@ -45,6 +45,7 @@
   "dependencies": {
     "@apollo/server": "^5.5.1",
     "@as-integrations/express5": "^1.1.2",
+    "@aws-sdk/client-s3": "3.984.0",
     "@google/generative-ai": "^0.24.1",
     "@graphql-tools/merge": "^9.1.10",
     "@graphql-tools/schema": "^10.0.34",
@@ -69,11 +70,10 @@
     "jsonwebtoken": "^9.0.3",
     "lru-cache": "^11.5.1",
     "multer": "^2.1.1",
-    "nodemailer": "^9.0.3",
+    "nodemailer": "^10.6.3",
     "semver": "7.8.6",
     "sharp": "^0.35.2",
-    "xss": "^1.0.15",
-    "@aws-sdk/client-s3": "3.984.0"
+    "xss": "^1.0.15"
   },
   "devDependencies": {
     "@types/compression": "^1.8.1",
@@ -81,11 +81,9 @@
     "@types/express": "^5.0.6",
     "@types/multer": "^2.1.0",
     "@types/node": "^25.9.3",
-    "nodemon": "^3.1.14",
+    "nodemon": "3.1.11",
     "prisma": "^5.10.0",
     "ts-node": "^10.9.2",
-    "typescript": "^6.0.3",
-    "@cloudflare/workers-types": "^5.20261124.1",
-    "wrangler": "^4.167.0"
+    "typescript": "^6.0.3"
   }
 }

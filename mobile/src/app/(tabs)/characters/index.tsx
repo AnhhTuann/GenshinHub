@@ -132,12 +132,10 @@ export default function CharactersScreen() {
 
       {/* Element Filter */}
       <View style={styles.filterRow}>
-        {/* @ts-expect-error - FlashList types mismatch in React 19 */}
         <FlashList
           data={ELEMENTS}
           horizontal
           showsHorizontalScrollIndicator={false}
-          estimatedItemSize={80}
           contentContainerStyle={{ paddingHorizontal: 16 }}
           renderItem={({ item: el }) => {
             const active = filterEl === el;
@@ -169,12 +167,10 @@ export default function CharactersScreen() {
         />
       ) : (
         <View style={styles.listWrap}>
-          {/* @ts-expect-error - FlashList types mismatch in React 19 */}
           <FlashList
             data={flattenedData}
             renderItem={renderItem}
             numColumns={numColumns}
-            estimatedItemSize={72}
             getItemType={item => item.type === 'header' ? 'header' : 'character'}
             overrideItemLayout={(layout, item) => {
               if (item.type === 'header') {

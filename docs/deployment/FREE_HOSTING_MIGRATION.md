@@ -1,4 +1,58 @@
-# Free hosting migration: Cloudflare Workers + Render + Neon
+# Free hosting runbook for Vercel, Render and Neon
+
+## Release procedure
+
+The public domain is `genshinhub.duckdns.org`. Vercel builds `frontend/` from
+`main` in `genshinhub-staging`, and its GraphQL proxy uses
+`https://genshinhub-api.onrender.com`. A Vercel production deployment and a
+Render service name are separate from the identity of the PostgreSQL branch.
+
+1. Keep Render auto-deploy off during cutover. Compare the hostname of
+   `DATABASE_URL` with the Neon endpoint for the intended branch in the
+   dashboard. Repeat for staging and for the GitHub staging database secret.
+   Record the branch IDs without storing connection strings. The November
+   release used staging on the public service.
+2. Check the production schema and catalog, including review tables and their
+   frozen source files. Verify production has its own approved asset bucket and
+   private backup destination with scoped credentials. The current pg_dump
+   workflow is scoped to staging. Review the restore runbook and verify a
+   production backup in an isolated recovery environment before cutover.
+3. Set the existing `genshinhub-api` service to follow `main` with Node 22 and
+   `/health` as its health check. Keep the repo root available for the review
+   dossiers under `docs/` and use the build and start commands in
+   [render.yaml](../../render.yaml). Leave auto-deploy off until the new API
+   has been verified. Coordinate changing settings with the release window.
+4. After an approved deployment, verify the Render health and GraphQL
+   endpoints, compare the Vercel proxy catalogs, and verify direct EN/VI URLs,
+   sitemap, public assets and read-only Admin review. Use an isolated database
+   and bucket for write-path tests. Check workspace Free usage before operating
+   both Render services.
+5. Confirm no Vercel environment, mobile client, workflow, or operator depends
+   on `genshinhub-staging-api` before suspending it. Retain its configuration,
+   data, and Git branches for recovery.
+
+## Branch audit for the December integration
+
+With `main` at `e8f5e8c` before integration, the left/right commit counts
+were 1/0 for `deploy/cloudflare-render-free`, 29/18 for
+`deploy/free-cloud-preview-20261123`, and 73/1 for `fix/ci-isolated-build`.
+PR #19 already brought in the Render and Neon deployment branch.
+
+| Source commits | Disposition |
+| --- | --- |
+| `a64721e` | Integrated lazy freeze verification. Missing or altered evidence still blocks Admin review. |
+| `588d19b` | Adapted the isolated seed guard. Main already applies tracked migrations and loads the fixtures. The old schema-push path was omitted. |
+| `2201b39` | Enka lazy initialization already exists on main. |
+| `1950d68`, `19d6ebd` | Main already has an import-safe server factory and rate limiting. Keep the newer storage and auth paths. |
+| `a5708b8`, `7abaec0`, `cb99bf3`, `c70dfe2`, `478a4cb`, `5934429`, `359db9a`, `b870af1` | Superseded Vercel API entrypoint, routing, bundling and install experiments. Render builds and runs the API. |
+| `110d5ff`, `74d176f`, `3178a3f`, `8cb00f6`, `9537c55` | Preview-only dynamic rendering workarounds. Keep locale and detail prerendering and the sitemap behavior on main. |
+| `c1696cc` | Preview workaround for a missing AI module. Main includes the service. |
+
+## Historical migration evidence
+
+The remaining sections record previous Cloudflare, Vercel, Render and Neon
+experiments. Use the release procedure above for current changes.
+
 
 > **Final architecture (2026-11-25): Vercel Hobby + Render Free + Neon Free.**
 > The Cloudflare Workers/OpenNext sections below are retained as historical

@@ -20,31 +20,24 @@
 
 import { PrismaClient } from '@prisma/client';
 
-const prisma = new PrismaClient();
+const databaseUrl = process.env.DATABASE_URL;
+const target = URL.canParse(databaseUrl ?? '') ? new URL(databaseUrl!) : null;
+if (
+  process.env.NODE_ENV !== 'test' ||
+  !target ||
+  target.protocol !== 'postgresql:' ||
+  !['localhost', '127.0.0.1', '[::1]'].includes(target.hostname) ||
+  target.pathname !== '/genshinhub_test' ||
+  target.username !== 'ci_user' ||
+  target.search ||
+  target.hash
+) {
+  throw new Error('CI fixtures require NODE_ENV=test and a loopback PostgreSQL genshinhub_test database owned by ci_user.');
+}
+
+const prisma = new PrismaClient({ datasourceUrl: databaseUrl });
 
 async function main() {
-  console.log('[CI-Seed] Bắt đầu kiểm tra database safety guard...');
-
-  const dbUrl = process.env.DATABASE_URL || '';
-  const isProductionHost = dbUrl.includes('neon.tech') ||
-                           dbUrl.includes('render.com') ||
-                           dbUrl.includes('pooler.supabase') ||
-                           dbUrl.includes('aws.neon');
-
-  const isTestDb = dbUrl.includes('genshinhub_test') ||
-                   dbUrl.includes('_test') ||
-                   dbUrl.includes('test_') ||
-                   (process.env.CI === 'true' && dbUrl.includes('localhost'));
-
-  if (isProductionHost || !isTestDb) {
-    console.error('❌ [CI-Seed Guard] ABORT: seed-ci.ts chỉ được phép chạy trên test database độc lập!');
-    console.error(`   DATABASE_URL hiện tại: ${dbUrl ? dbUrl.replace(/:[^:@]+@/, ':****@') : '(empty)'}`);
-    console.error('   DATABASE_URL bắt buộc phải chứa tên test DB (ví dụ: genshinhub_test) và tuyệt đối không trỏ tới cloud/production host.');
-    process.exit(1);
-  }
-
-  console.log('[CI-Seed] ✓ Database safety guard passed. Bắt đầu nạp test fixtures...');
-
   // 1. Dọn sạch DB test trước khi seed
   await prisma.teamMember.deleteMany({});
   await prisma.characterTeam.deleteMany({});

@@ -15,7 +15,7 @@ export function GlassCard({ intensity = 15, tint = 'dark', className, style, chi
       style={style}
       {...props}
     >
-      <BlurView intensity={intensity} tint={tint} style={StyleSheet.absoluteFillObject} />
+      <BlurView intensity={intensity} tint={tint} style={StyleSheet.absoluteFill} />
       <View className="p-4 z-10">
         {children}
       </View>

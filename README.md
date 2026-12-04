@@ -17,15 +17,17 @@
 Dự án được phát triển theo mô hình Client-Server (Monorepo), bao gồm:
 - **[frontend/](./frontend/)**: Giao diện người dùng được xây dựng bằng **Next.js 15**, **React 19**, **TailwindCSS 4** và **Framer Motion**, tập trung vào trải nghiệm mượt mà, tối ưu SEO.
 - **[backend/](./backend/)**: API Server được xây dựng bằng **Apollo Server (GraphQL)**, **Express** và **Prisma (ORM)**, tương tác với cơ sở dữ liệu **PostgreSQL**.
-- **[scratch/](./scratch/)**: Thư mục chứa các script hỗ trợ scraping dữ liệu tĩnh (ví dụ: cào lịch sử banner từ Fandom Wiki, tự động tải hình ảnh Splash Art, Banners gốc).
+- **[scripts/](./scripts/)**: Script hỗ trợ tải asset và đồng bộ dữ liệu.
+- **[mobile/](./mobile/)**: Ứng dụng Expo cho thiết bị di động.
 
 ---
 
 ## 🌍 Live Demo & Triển khai (Deployment)
-Dự án đã được triển khai (deploy) hoàn chỉnh lên các dịch vụ đám mây tốt nhất hiện nay để đảm bảo hiệu suất và khả năng mở rộng:
-- **Trang web (Frontend):** [GenshinHub trên Vercel](https://genshin-hub-rho.vercel.app) *(Sử dụng tính năng Next.js Static Site Generation cực nhanh)*
-- **Máy chủ (Backend API):** [GenshinHub GraphQL API trên Render](https://genshinhub.onrender.com/graphql)
-- **Cơ sở dữ liệu (Database):** Triển khai PostgreSQL trên nền tảng **Neon Serverless Postgres** đám mây.
+[genshinhub.duckdns.org](https://genshinhub.duckdns.org) phục vụ giao diện Next.js từ dự án Vercel `genshinhub-staging`. Kiến trúc phát hành dùng API GraphQL/REST trên Render Free, PostgreSQL trên Neon và bucket riêng cho upload, asset đồng bộ và bản sao lưu.
+
+- API công khai hiện dùng dịch vụ [genshinhub-api](https://genshinhub-api.onrender.com/health). Kiểm tra nhánh Neon của dịch vụ trước khi chuyển sang dữ liệu production.
+- CI tạo PostgreSQL riêng cho fixture và kiểm thử đăng nhập. Các workflow backup và đồng bộ staging có trigger và quyền riêng.
+- Xem [runbook triển khai Vercel, Render và Neon](./docs/deployment/FREE_HOSTING_MIGRATION.md) để kiểm tra cấu hình và thứ tự chuyển đổi.
 
 ---
 

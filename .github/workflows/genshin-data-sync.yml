@@ -47,7 +47,7 @@ jobs:
 
       - uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a  # v4.2.0
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: ./backend/package-lock.json
 
@@ -61,7 +61,7 @@ jobs:
         id: version
         run: |
           set -uo pipefail
-          if npm run sync:version > version.json 2>version.err; then
+          if npm run --silent sync:version > version.json 2>version.err; then
             installed="$(jq -r '.installed' version.json)"
             latest="$(jq -r '.latest' version.json)"
             update="$(jq -r '.updateAvailable' version.json)"

@@ -13,8 +13,8 @@ import {
   Globe,
 } from 'lucide-react-native';
 import { useTranslation } from 'react-i18next';
-import { LanguageBottomSheet } from '../components/LanguageBottomSheet';
-import { GlassCard } from '../components/GlassCard';
+import { LanguageBottomSheet } from '@/components/LanguageBottomSheet';
+import { GlassCard } from '@/components/GlassCard';
 
 const menuItems = [
   {

@@ -60,11 +60,11 @@ export function PremiumButton({
         colors={[themeMain as any, themeLight as any]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFillObject}
+        style={StyleSheet.absoluteFill}
       />
       
       {/* Press Glow Overlay */}
-      <Animated.View style={[StyleSheet.absoluteFillObject, glowStyle]} className="bg-white/30" />
+      <Animated.View style={[StyleSheet.absoluteFill, glowStyle]} className="bg-white/30" />
 
       {/* Content */}
       <View className="flex-row items-center px-6 py-4">

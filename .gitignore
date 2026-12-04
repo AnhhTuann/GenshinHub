@@ -18,7 +18,13 @@ __pycache__/
 /.wrangler/
 /frontend/.wrangler/
 
-# Local database exports
-/backend/*.dump
-/backend/*.sql.gz
 .vercel
+
+# Local database dumps, private backup output and test reports
+*.dump
+*.sql.gz
+/backend/backups/
+/frontend/playwright-report/
+/frontend/test-results/
+/mobile/.expo/
+/mobile/dist/

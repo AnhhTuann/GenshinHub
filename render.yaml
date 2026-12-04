@@ -1,19 +1,21 @@
 # Render Free blueprint for the GenshinHub GraphQL/REST backend.
-# Deploy manually from the Render dashboard after supplying DATABASE_URL and
-# FRONTEND_URL. autoDeploy is disabled so pushing this branch cannot trigger an
-# unreviewed production deploy.
+# Reference for the existing service. Keep auto-deploy disabled during cutover.
+# Review docs/deployment/FREE_HOSTING_MIGRATION.md before changing dashboard settings.
 services:
   - type: web
     name: genshinhub-api
     runtime: node
     plan: free
-    region: oregon
-    rootDir: backend
-    buildCommand: npm ci && npm run build
-    startCommand: npm start
+    region: singapore
+    branch: main
+    # Build from the repo root so the Admin review can read the frozen dossiers in docs/.
+    buildCommand: cd backend && npm ci --include=dev && npm run build
+    startCommand: cd backend && npm start
     healthCheckPath: /health
     autoDeploy: false
     envVars:
+      - key: NODE_VERSION
+        value: "22"
       - key: NODE_ENV
         value: production
       # Explicit marker: Render Free has no persistent filesystem. The API

@@ -18,14 +18,14 @@ executors:
   # Executor thông thường: chỉ Node.js
   node-executor:
     docker:
-      - image: cimg/node:20.19
+      - image: cimg/node:22.23
     resource_class: medium
     working_directory: ~/project
 
   # Executor E2E: Node.js + PostgreSQL sidecar (TEST DB độc lập)
   node-postgres:
     docker:
-      - image: cimg/node:20.19
+      - image: cimg/node:22.23
       - image: cimg/postgres:15.3
         environment:
           POSTGRES_USER: ci_user
@@ -222,8 +222,7 @@ jobs:
           working_directory: backend
           environment:
             DATABASE_URL: postgresql://ci_user:ci_password@localhost:5432/genshinhub_test
-          # Project chưa dùng prisma migrate → dùng db push trên test DB
-          command: npx prisma db push --force-reset --accept-data-loss
+          command: npx prisma migrate deploy
 
       - run:
           name: Start GraphQL server trên port 4000 (background)

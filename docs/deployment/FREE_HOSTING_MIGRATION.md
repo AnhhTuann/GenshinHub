@@ -11,7 +11,13 @@ Render service name are separate from the identity of the PostgreSQL branch.
    `DATABASE_URL` with the Neon endpoint for the intended branch in the
    dashboard. Repeat for staging and for the GitHub staging database secret.
    Record the branch IDs without storing connection strings. The November
-   release used staging on the public service.
+   release used staging on the public service. On 2026-12-04, all three
+   catalog ID sets from Render and the public Vercel proxy matched the Neon
+   staging branch (131 characters, 279 weapons, 63 artifact sets).
+   Production had 124 characters, 246 weapons and 61 artifact sets, with
+   no Prisma migration history or weapon review table. Staging recorded all
+   seven migrations. The production database cannot serve the current app
+   until its schema and data are reconciled and verified.
 2. Check the production schema and catalog, including review tables and their
    frozen source files. Verify production has its own approved asset bucket and
    private backup destination with scoped credentials. The current pg_dump

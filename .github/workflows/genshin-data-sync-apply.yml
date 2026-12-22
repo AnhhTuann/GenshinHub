@@ -1,32 +1,13 @@
-name: Genshin Data Sync — Apply (staging)
-
-# Workflow GHI DỮ LIỆU — TÁCH RIỆNG khỏi workflow kiểm tra.
-#
-# Chỉ chạy thủ công (workflow_dispatch) và BẮT BUỘC qua GitHub
-# Environment "staging" — cấu hình Required reviewers trong repo settings
-# để có người phê duyệt trước khi job chạm database.
-#
-# Các bước an toàn:
-#   1. Kiểm tra secret + host database staging được phê duyệt (fail-closed).
-#   2. pg_dump custom-format -> pg_restore --list -> SHA-256 -> upload vào
-#      bucket riêng, xác minh HeadObject. Không khôi phục, không xóa backup.
-#   3. Snapshot JSON tự động bởi syncEngine, upsert không phá hủy, assets mới
-#      được validate và đăng lên bucket assets riêng.
-#   4. Revalidate Next.js chỉ khi mọi bước trước đó thành công.
-#
-# KHÔNG có trigger schedule/pull_request — staging không bị động bởi code
-# chưa review. Recommendations, Teams và Tier Lists không nằm trong payload sync.
-
+name: Genshin Data Sync — Daily catalog
 on:
+  schedule:
+    - cron: '0 3 * * *' # 10:00 Asia/Ho_Chi_Minh
   workflow_dispatch:
-    inputs:
-      action:
-        description: 'Hành động'
-        required: true
-        default: 'sync-and-revalidate'
-        type: choice
-        options:
-          - sync-and-revalidate
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/genshin-data-sync-apply.yml'
+      - 'backend/scripts/sync/refreshCatalog.sh'
 
 permissions:
   contents: read
@@ -84,10 +65,40 @@ jobs:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
         run: npm run backup:verify-db
 
+      - name: Refresh data only from latest stable genshin-db
+        run: bash scripts/sync/refreshCatalog.sh
+
+      - name: Guard Admin-managed editorial fields in the generated report
+        id: diff
+        env:
+          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          npm run sync:check -- --validate --report reports/sync_report_preapply.md
+          if grep -nE '^\| (create|update) \|.*`(tier|role|recommendedC|tierNoteEn|tierNoteVi|talentPriority|signatureWeapons|sands|goblet|circlet|subStatsPriority|stats|ascensionMats|talentMats|bestWeapons|bestArtifacts|teams)`' reports/sync_report_preapply.md; then
+            echo 'Editorial Admin-managed fields appeared in the sync payload — aborting.' >&2
+            exit 1
+          fi
+          test -s reports/sync_report_preapply.md
+          if grep -qE '^\| (create|update) \|' reports/sync_report_preapply.md; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+          head -n 14 reports/sync_report_preapply.md >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: catalog-preview
+          path: backend/reports/sync_report_preapply.md
+          retention-days: 14
+
       - name: Install PostgreSQL client (pg_dump)
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          docker pull postgres:18-alpine
+          docker run --rm postgres:18-alpine pg_dump --version
 
       - name: Create and verify full custom-format backup
+        if: steps.diff.outputs.changed == 'true'
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
         run: |
@@ -95,8 +106,8 @@ jobs:
           mkdir -p backups
           stamp="$(date -u +%Y%m%dT%H%M%SZ)"
           file="backups/genshinhub-neon-${stamp}.dump"
-          pg_dump --dbname="$NEON_DATABASE_URL" --format=custom --no-owner --no-acl --file="$file"
-          pg_restore --list "$file" > "${file}.list"
+          docker run --rm -e NEON_DATABASE_URL postgres:18-alpine sh -ec 'pg_dump --dbname="$NEON_DATABASE_URL" --format=custom --no-owner --no-acl' > "$file"
+          docker run --rm -i postgres:18-alpine pg_restore --list < "$file" > "${file}.list"
           test -s "${file}.list"
           sha256sum "$file" > "${file}.sha256"
           echo "backup_filename=$(basename "$file")"
@@ -106,6 +117,7 @@ jobs:
           cat "${file}.sha256"
 
       - name: Upload backup to private bucket and verify objects
+        if: steps.diff.outputs.changed == 'true'
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
@@ -119,22 +131,13 @@ jobs:
           npm run backup:upload -- "$file" "$key"
 
       - name: Re-assert approved staging database before sync
+        if: steps.diff.outputs.changed == 'true'
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
         run: npm run backup:verify-db
 
-      - name: Guard Admin-managed editorial fields in the generated report
-        env:
-          DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
-        run: |
-          set -euo pipefail
-          npm run sync:check -- --report reports/sync_report_preapply.md
-          if grep -nE '^\| (create|update) \|.*`(tier|role|recommendedC|tierNoteEn|tierNoteVi|talentPriority|signatureWeapons|sands|goblet|circlet|subStatsPriority|stats|ascensionMats|talentMats|bestWeapons|bestArtifacts|teams)`' reports/sync_report_preapply.md; then
-            echo 'Editorial Admin-managed fields appeared in the sync payload — aborting.' >&2
-            exit 1
-          fi
-
       - name: Run validated sync with durable asset publishing
+        if: steps.diff.outputs.changed == 'true'
         env:
           DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
@@ -146,6 +149,7 @@ jobs:
         run: npm run sync:run -- --report reports/sync_report_staging.md
 
       - name: Package downloaded assets
+        if: steps.diff.outputs.changed == 'true'
         run: |
           if [ -d "${{ github.workspace }}/assets-staging" ]; then
             tar -czf "${{ github.workspace }}/backend/assets_staging_$(date +%Y%m%d_%H%M%S).tar.gz" \
@@ -156,6 +160,7 @@ jobs:
           fi
 
       - name: Upload assets artifact
+        if: steps.diff.outputs.changed == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: assets-downloaded-staging
@@ -164,37 +169,19 @@ jobs:
           if-no-files-found: warn
 
       - name: Upload staging sync report
+        if: steps.diff.outputs.changed == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: genshin-sync-report-staging
           path: backend/reports/sync_report_staging.md
           retention-days: 90
 
-      - name: Upload JSON snapshots
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
-        with:
-          name: sync-snapshots
-          path: backend/backups/snapshot_*.json
-          retention-days: 30
-          if-no-files-found: warn
-
-      - name: Revalidate Next.js frontend
+      - name: Refresh localized Next.js pages (also repairs a previous failed refresh)
         env:
           REVALIDATE_URL: ${{ secrets.FRONTEND_REVALIDATE_URL }}
           REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
         run: |
           set -euo pipefail
-          curl -fsS -X POST "$REVALIDATE_URL" \
-            -H 'Content-Type: application/json' \
-            -d "{\"secret\": \"$REVALIDATE_SECRET\"}" | tee revalidate_response.json
+          jq -nc '{secret:env.REVALIDATE_SECRET}' | curl --fail --silent --show-error --max-time 60 \
+            -H 'Content-Type: application/json' --data-binary @- "$REVALIDATE_URL" | jq -e '.revalidated == true'
 
-      - name: Notify on failure
-        if: failure()
-        env:
-          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-        run: |
-          if [ -n "$DISCORD_WEBHOOK_URL" ]; then
-            curl -H 'Content-Type: application/json' \
-              -d '{"content": "🚨 **GenshinHub data sync FAILED** — check GitHub Actions logs."}' \
-              "$DISCORD_WEBHOOK_URL"
-          fi

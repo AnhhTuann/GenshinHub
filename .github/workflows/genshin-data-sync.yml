@@ -1,35 +1,8 @@
 name: Genshin Data Sync — Check (dry-run)
-
-# Workflow KIỂM TRA — an toàn, chỉ đọc database, không ghi gì.
-#
-# - Cron hằng ngày 03:00 UTC (10:00 GMT+7): kiểm tra phiên bản genshin-db mới
-#   trên npm, rồi chạy --dry-run so sánh thư viện đã cài với database.
-# - Nếu phát hiện create/update THẬT -> commit báo cáo vào
-#   backend/reports/ và mở Pull Request để Admin review.
-# - Nếu KHÔNG có thay đổi -> chỉ upload artifact, KHÔNG tạo PR rỗng.
-# - Các bản ghi "pending" (thiếu dữ liệu nguồn) vẫn nằm trong report
-#   chi tiết nhưng không kích hoạt PR.
-#
-# ⚠️ Workflow này chạy trên schedule/workflow_dispatch — KHÔNG chạy
-# trên pull_request từ fork, nên secrets chỉ dùng cho code đã merge.
-
 on:
-  schedule:
-    - cron: '0 3 * * *'
   workflow_dispatch:
-    inputs:
-      action:
-        description: 'Hành động'
-        required: true
-        default: 'dry-run'
-        type: choice
-        options:
-          - dry-run
-
 permissions:
-  contents: write
-  pull-requests: write
-
+  contents: read
 concurrency:
   group: genshin-data-sync-check
   cancel-in-progress: false
@@ -83,6 +56,8 @@ jobs:
             echo "update_available=unknown" >> "$GITHUB_OUTPUT"
           fi
 
+      - run: bash scripts/sync/refreshCatalog.sh
+
       - name: Run dry-run sync check
         id: check
         env:
@@ -118,34 +93,3 @@ jobs:
             backend/logs/sync_report_ci.md
           retention-days: 30
           if-no-files-found: warn
-
-      - name: Open Pull Request with sync report
-        if: steps.check.outputs.has_changes != '0' && steps.check.outputs.has_changes != 'skip'
-        uses: peter-evans/create-pull-request@c5a7806660adbe173f04e3e038b0ccdcd758773c  # v6.1.0
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          branch: chore/genshin-data-sync
-          delete-branch: false
-          commit-message: 'chore(data): sync new Genshin Impact data (dry-run report)'
-          title: 'chore(data): sync new Genshin Impact data'
-          body: |
-            ## 🤖 Automated data sync dry-run report
-
-            Detected differences between the installed `genshin-db` version
-            and the database. **No data has been written yet.**
-
-            Full diff report: `backend/reports/sync_report_ci.md`
-            (also attached as a workflow artifact).
-
-            ### Next steps
-            1. Review the report — verify no admin-managed fields are touched
-               and no `pending` entries need manual data sourcing.
-            2. After approval, run the **Genshin Data Sync — Apply** workflow
-               manually (`sync-and-revalidate`). It requires the `staging`
-               environment approval and takes a verified private `pg_dump`
-               backup first.
-
-            > *Tài nguyên hình ảnh thuộc bản quyền của miHoYo Co., Ltd.*
-          labels: |
-            data-sync
-            automated

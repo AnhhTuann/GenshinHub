@@ -27,6 +27,7 @@ jobs:
         working-directory: ./backend
     steps:
       - name: Validate required secrets
+        working-directory: .
         env:
           NEON_DATABASE_URL: ${{ secrets.NEON_DATABASE_URL }}
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}

@@ -8,8 +8,11 @@ const workflowDir = path.join(repoRoot, '.github', 'workflows');
 const applyWorkflow = fs.readFileSync(path.join(workflowDir, 'genshin-data-sync-apply.yml'), 'utf8');
 const dryRunWorkflow = fs.readFileSync(path.join(workflowDir, 'genshin-data-sync.yml'), 'utf8');
 
-test('manual apply is staging-only and uses one verified Neon connection for every database operation', () => {
-  assert.match(applyWorkflow, /^name: Genshin Data Sync — Apply \(staging\)$/m);
+test('daily apply is staging-only and uses one verified Neon connection for every database operation', () => {
+  assert.match(applyWorkflow, /cron: '0 3 \* \* \*'/);
+  assert.match(applyWorkflow, /branches: \[main\]/);
+  assert.doesNotMatch(applyWorkflow, /pull_request|continue-on-error: true/);
+  assert.match(applyWorkflow, /permissions:\s+contents: read/);
   assert.match(applyWorkflow, /^\s+environment: staging$/m);
   assert.doesNotMatch(applyWorkflow, /environment: production|secrets\.DATABASE_URL/);
   assert.match(applyWorkflow, /NEON_DATABASE_URL: \$\{\{ secrets\.NEON_DATABASE_URL \}\}/);
@@ -25,7 +28,7 @@ test('manual apply is staging-only and uses one verified Neon connection for eve
   assert.doesNotMatch(applyWorkflow, /assets-prod|assets_prod_|sync_report_prod|production sync/i);
 });
 
-test('scheduled dry-run reads only the exact verified staging endpoint and fails on sync errors', () => {
+test('manual dry-run reads only the exact verified staging endpoint and fails on sync errors', () => {
   assert.doesNotMatch(dryRunWorkflow, /secrets\.DATABASE_URL/);
   assert.match(dryRunWorkflow, /NEON_DATABASE_URL: \$\{\{ secrets\.NEON_DATABASE_URL \}\}/);
   assert.match(dryRunWorkflow, /npm run backup:verify-db/);
@@ -35,7 +38,26 @@ test('scheduled dry-run reads only the exact verified staging endpoint and fails
     dryRunWorkflow.indexOf('npm run backup:verify-db') < dryRunWorkflow.indexOf('npm run sync:check'),
     'staging endpoint must be verified before the dry-run query',
   );
-  assert.match(dryRunWorkflow, /`staging`/);
-  assert.match(dryRunWorkflow, /environment approval/);
+  assert.match(dryRunWorkflow, /workflow_dispatch:/);
+  assert.match(dryRunWorkflow, /permissions:\s+contents: read/);
+  assert.doesNotMatch(dryRunWorkflow, /npm run sync:run|schedule:|create-pull-request/);
   assert.doesNotMatch(dryRunWorkflow, /`production`/);
+});
+
+test('daily sync validates the catalog, protects builds and verifies the backup before writing', () => {
+  const steps = [
+    'bash scripts/sync/refreshCatalog.sh', 'npm run sync:check -- --validate',
+    'subStatsPriority', 'changed=true', 'pg_dump --dbname=', 'pg_restore --list',
+    'npm run backup:upload', 'npm run backup:verify-db', 'npm run sync:run',
+    'REVALIDATE_URL:', '.revalidated == true',
+  ];
+  let cursor = -1;
+  for (const step of steps) {
+    cursor = applyWorkflow.indexOf(step, cursor + 1);
+    assert.ok(cursor >= 0, 'Missing or out of order: ' + step);
+  }
+  const write = applyWorkflow.split('      - name:').find(step => step.includes('npm run sync:run'));
+  assert.ok(write?.includes("if: steps.diff.outputs.changed == 'true'"));
+  assert.ok(write?.includes('ASSET_BUCKET:'));
+  assert.ok(dryRunWorkflow.includes('bash scripts/sync/refreshCatalog.sh'));
 });
